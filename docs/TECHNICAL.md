@@ -36,6 +36,7 @@
 | `READ_MEDIA_IMAGES` | Android 13+ |
 | `READ_EXTERNAL_STORAGE` | Android 8–12 |
 | `WRITE_EXTERNAL_STORAGE` | Android 8–9 only |
+| `ACCESS_MEDIA_LOCATION` | Android 10+, to keep the location of each photo (granted along with photo access) |
 
 On Android 11+, a system dialog asks the user to authorise overwriting existing photos before compression starts
 (one dialog per batch of 2000 photos).

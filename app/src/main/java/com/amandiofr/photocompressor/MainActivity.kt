@@ -42,14 +42,21 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun PermissionGate(onGranted: @Composable () -> Unit) {
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-        Manifest.permission.READ_MEDIA_IMAGES
-    else
-        Manifest.permission.READ_EXTERNAL_STORAGE
+    // Lecture des photos et de leur position GPS (Android 10+) : même groupe pour le système,
+    // donc une seule question. La position est obligatoire, sinon la compression l'effacerait.
+    val requiredPermissions = remember {
+        buildList {
+            add(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES
+                else Manifest.permission.READ_EXTERNAL_STORAGE
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACCESS_MEDIA_LOCATION)
+        }
+    }
 
     val context = LocalContext.current
     val permissionsToRequest = remember {
-        val list = mutableListOf(permission)
+        val list = requiredPermissions.toMutableList()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             list.add(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -57,7 +64,7 @@ private fun PermissionGate(onGranted: @Composable () -> Unit) {
     }
     var granted by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            requiredPermissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
         )
     }
     var showRationale by remember { mutableStateOf(false) }
@@ -68,7 +75,7 @@ private fun PermissionGate(onGranted: @Composable () -> Unit) {
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        granted = results[permission] == true
+        granted = requiredPermissions.all { results[it] == true }
         if (!granted) showRationale = true
     }
 

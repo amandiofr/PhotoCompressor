@@ -127,10 +127,15 @@ class PhotoRepository(private val context: Context) {
         ExifInterface::class.java.fields
             .filter { Modifier.isStatic(it.modifiers) && it.name.startsWith("TAG_") }
             .mapNotNull { it.get(null) as? String }
+            // Liste vide = champs supprimés par R8 (voir proguard-rules.pro) : erreur plutôt que métadonnées perdues
+            .also { check(it.isNotEmpty()) { "No EXIF tag found" } }
     }
 
+    // Android 10+ masque la position GPS sauf si on demande l'original. Sans ACCESS_MEDIA_LOCATION
+    // la lecture échoue : la photo est comptée en erreur et reste intacte.
     private fun readExif(uri: Uri): Map<String, String> {
-        val exif = context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) } ?: return emptyMap()
+        val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(uri) else uri
+        val exif = context.contentResolver.openInputStream(source)?.use { ExifInterface(it) } ?: return emptyMap()
         return exifTags.mapNotNull { tag -> exif.getAttribute(tag)?.let { tag to it } }.toMap()
     }
 
