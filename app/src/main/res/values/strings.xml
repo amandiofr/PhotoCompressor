@@ -6,6 +6,7 @@
     <string name="permission_title">Photo access required</string>
     <string name="permission_denied">The app needs access to your photos to compress them.\nPermission denied.</string>
     <string name="retry">Retry</string>
+    <string name="open_settings">Open settings</string>
 
     <!-- Start -->
     <string name="idle_title">Free up space</string>
@@ -14,6 +15,8 @@
 
     <!-- Analysis -->
     <string name="scanning">Analyzing…</string>
+    <string name="waiting_permission">Waiting for your permission…</string>
+    <string name="repairing">A photo was damaged by an interruption. Allow access to it to repair it.</string>
     <plurals name="photos_found">
         <item quantity="one">%d photo found</item>
         <item quantity="other">%d photos found</item>
@@ -27,17 +30,20 @@
     <string name="compressing">Compressing…</string>
     <string name="progress_photos">%1$d / %2$d photos</string>
     <string name="bytes_recovered">%s recovered</string>
+    <string name="stop">Stop</string>
+    <string name="stopping">Stopping…</string>
 
     <!-- Done -->
     <string name="bytes_freed">%s freed!</string>
-    <string name="nothing_compressed">Nothing to compress</string>
+    <string name="nothing_to_compress">Nothing to compress</string>
+    <string name="nothing_compressed">No photo compressed</string>
     <plurals name="photos_processed">
         <item quantity="one">%d photo processed</item>
         <item quantity="other">%d photos processed</item>
     </plurals>
-    <plurals name="already_optimized">
-        <item quantity="one">%d already optimized</item>
-        <item quantity="other">%d already optimized</item>
+    <plurals name="left_as_is">
+        <item quantity="one">%d left as is</item>
+        <item quantity="other">%d left as is</item>
     </plurals>
     <plurals name="errors_count">
         <item quantity="one">⚠️ %d photo could not be compressed</item>
@@ -63,4 +69,7 @@
     <string name="notif_channel_description">Background compression progress</string>
     <string name="notif_title">Compressing photos</string>
     <string name="notif_progress">%1$d / %2$d photos processed</string>
+    <string name="notif_action_channel_name">Action needed</string>
+    <string name="notif_action_title">Compression paused</string>
+    <string name="notif_action_text">Open the app to allow the next photos to be compressed.</string>
 </resources>

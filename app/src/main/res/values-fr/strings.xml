@@ -4,6 +4,7 @@
     <string name="permission_title">Accès aux photos nécessaire</string>
     <string name="permission_denied">L\'application a besoin d\'accéder à vos photos pour les compresser.\nAutorisation refusée.</string>
     <string name="retry">Réessayer</string>
+    <string name="open_settings">Ouvrir les réglages</string>
 
     <!-- Accueil -->
     <string name="idle_title">Libérer de la place</string>
@@ -12,6 +13,8 @@
 
     <!-- Analyse -->
     <string name="scanning">Analyse en cours…</string>
+    <string name="waiting_permission">En attente de votre autorisation…</string>
+    <string name="repairing">Une photo a été abîmée par une interruption. Autorisez l\'accès pour la réparer.</string>
     <plurals name="photos_found">
         <item quantity="one">%d photo trouvée</item>
         <item quantity="many">%d photos trouvées</item>
@@ -26,19 +29,22 @@
     <string name="compressing">Compression en cours…</string>
     <string name="progress_photos">%1$d / %2$d photos</string>
     <string name="bytes_recovered">%s récupérés</string>
+    <string name="stop">Arrêter</string>
+    <string name="stopping">Arrêt en cours…</string>
 
     <!-- Terminé -->
     <string name="bytes_freed">%s libérés !</string>
-    <string name="nothing_compressed">Rien à compresser</string>
+    <string name="nothing_to_compress">Rien à compresser</string>
+    <string name="nothing_compressed">Aucune photo compressée</string>
     <plurals name="photos_processed">
         <item quantity="one">%d photo traitée</item>
         <item quantity="many">%d photos traitées</item>
         <item quantity="other">%d photos traitées</item>
     </plurals>
-    <plurals name="already_optimized">
-        <item quantity="one">%d déjà optimisée</item>
-        <item quantity="many">%d déjà optimisées</item>
-        <item quantity="other">%d déjà optimisées</item>
+    <plurals name="left_as_is">
+        <item quantity="one">%d laissée telle quelle</item>
+        <item quantity="many">%d laissées telles quelles</item>
+        <item quantity="other">%d laissées telles quelles</item>
     </plurals>
     <plurals name="errors_count">
         <item quantity="one">⚠️ %d photo n\'a pas pu être compressée</item>
@@ -66,4 +72,7 @@
     <string name="notif_channel_description">Progression de la compression en arrière-plan</string>
     <string name="notif_title">Compression des photos</string>
     <string name="notif_progress">%1$d / %2$d photos traitées</string>
+    <string name="notif_action_channel_name">Action nécessaire</string>
+    <string name="notif_action_title">Compression en pause</string>
+    <string name="notif_action_text">Ouvrez l\'app pour autoriser la compression des photos suivantes.</string>
 </resources>

@@ -1,11 +1,15 @@
 package com.amandiofr.photocompressor
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +19,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,70 +32,90 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
+    // Lecture des photos et de leur position GPS (Android 10+) : même groupe pour le système,
+    // donc une seule question. La position est obligatoire, sinon la compression l'effacerait.
+    private val requiredPermissions = buildList {
+        add(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES
+            else Manifest.permission.READ_EXTERNAL_STORAGE
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACCESS_MEDIA_LOCATION)
+        // Au-delà, l'écriture est demandée photo par photo (createWriteRequest)
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    }
+
+    private var granted by mutableStateOf(false)
+    private var denied by mutableStateOf(false)
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            granted = hasPermissions()
+            denied = !granted
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // L'appli n'a qu'un thème clair : icônes des barres système toujours sombres
+        val barStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+
+        granted = hasPermissions()
+        if (savedInstanceState == null) {
+            viewModel.onNewScreen()
+            if (!granted) requestPermissions()
+        } else {
+            denied = savedInstanceState.getBoolean(KEY_DENIED)
+        }
         setContent {
             PhotoCompressorTheme {
-                PermissionGate(onGranted = { MainScreen(viewModel) })
+                if (granted) MainScreen(viewModel)
+                else PermissionScreen(denied, onRetry = ::requestPermissions, onOpenSettings = ::openSettings)
             }
         }
     }
-}
 
-@Composable
-private fun PermissionGate(onGranted: @Composable () -> Unit) {
-    // Lecture des photos et de leur position GPS (Android 10+) : même groupe pour le système,
-    // donc une seule question. La position est obligatoire, sinon la compression l'effacerait.
-    val requiredPermissions = remember {
-        buildList {
-            add(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES
-                else Manifest.permission.READ_EXTERNAL_STORAGE
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACCESS_MEDIA_LOCATION)
-        }
+    override fun onStart() {
+        super.onStart()
+        viewModel.onScreenVisible(true)
     }
 
-    val context = LocalContext.current
-    val permissionsToRequest = remember {
-        val list = requiredPermissions.toMutableList()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            list.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        list.toTypedArray()
-    }
-    var granted by remember {
-        mutableStateOf(
-            requiredPermissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-        )
-    }
-    var showRationale by remember { mutableStateOf(false) }
-
-    // La notification de progression du service en avant-plan (compression) dépend
-    // de POST_NOTIFICATIONS sur Android 13+ ; on la demande ici sans bloquer l'accès
-    // à l'app si elle est refusée (le service continue de tourner sans notification visible).
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        granted = requiredPermissions.all { results[it] == true }
-        if (!granted) showRationale = true
+    override fun onResume() {
+        super.onResume()
+        granted = hasPermissions() // au retour des réglages
     }
 
-    LaunchedEffect(Unit) { if (!granted) launcher.launch(permissionsToRequest) }
+    override fun onStop() {
+        viewModel.onScreenVisible(false)
+        super.onStop()
+    }
 
-    if (granted) {
-        onGranted()
-    } else {
-        PermissionRationaleScreen(
-            showRationale = showRationale,
-            onRetry = { launcher.launch(permissionsToRequest) }
-        )
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DENIED, denied)
+    }
+
+    private fun hasPermissions() =
+        requiredPermissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun requestPermissions() {
+        // La notification de progression (compression) dépend de POST_NOTIFICATIONS sur Android 13+ ;
+        // on la demande ici sans bloquer l'accès à l'app si elle est refusée.
+        val notifications =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS)
+            else emptyList()
+        permissionLauncher.launch((requiredPermissions + notifications).toTypedArray())
+    }
+
+    private fun openSettings() =
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+    private companion object {
+        const val KEY_DENIED = "denied"
     }
 }
 
 @Composable
-private fun PermissionRationaleScreen(showRationale: Boolean, onRetry: () -> Unit) {
+private fun PermissionScreen(denied: Boolean, onRetry: () -> Unit, onOpenSettings: () -> Unit) {
     Scaffold { padding ->
         Box(
             modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
@@ -106,7 +129,7 @@ private fun PermissionRationaleScreen(showRationale: Boolean, onRetry: () -> Uni
                     style = MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center
                 )
-                if (showRationale) {
+                if (denied) {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(R.string.permission_denied),
@@ -115,6 +138,8 @@ private fun PermissionRationaleScreen(showRationale: Boolean, onRetry: () -> Uni
                     )
                     Spacer(Modifier.height(24.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+                    // Après deux refus, Android n'affiche plus la question : seuls les réglages le permettent
+                    TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.open_settings)) }
                 }
             }
         }

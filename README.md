@@ -31,8 +31,10 @@ You need an Android 8 phone or newer.
   naked eye, but **back up your photos before compressing them** (computer, cloud, memory card…).
 - The date, place and orientation of each photo are kept.
 - Only JPEG photos are compressed: not PNG, HEIC or videos.
-- Photos that are already light are left alone.
-- With many photos, compression goes on even if you leave the app.
+- Photos that are already light are left alone. So are motion photos, which would lose their video.
+- With many photos, compression goes on even if you leave the app. Above 2000 photos, a notification asks you to come
+  back and allow the next ones.
+- You can stop at any time: the photos already compressed stay compressed, the others are not touched.
 - The app is in English, or in French if your phone is set to French.
 
 ## Disclaimer

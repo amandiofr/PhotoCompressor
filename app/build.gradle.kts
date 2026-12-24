@@ -8,7 +8,7 @@ plugins {
 
 val keystoreProps = Properties().also { props ->
     val f = rootProject.file("keystore.properties")
-    if (f.exists()) props.load(f.inputStream())
+    if (f.exists()) f.inputStream().use { props.load(it) }
 }
 
 android {
@@ -19,16 +19,20 @@ android {
         applicationId = "com.amandiofr.photocompressor"
         minSdk        = 26
         targetSdk     = 35
-        versionCode   = 6
-        versionName   = "1.5"
+        versionCode   = 7
+        versionName   = "1.6"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    signingConfigs {
-        create("release") {
-            storeFile     = rootProject.file(keystoreProps["storeFile"] as String)
-            storePassword = keystoreProps["storePassword"] as String
-            keyAlias      = keystoreProps["keyAlias"] as String
-            keyPassword   = keystoreProps["keyPassword"] as String
+    // Without keystore.properties (fresh clone), the project still builds: the release APK is just unsigned
+    if (!keystoreProps.isEmpty) {
+        signingConfigs {
+            create("release") {
+                storeFile     = rootProject.file(keystoreProps["storeFile"] as String)
+                storePassword = keystoreProps["storePassword"] as String
+                keyAlias      = keystoreProps["keyAlias"] as String
+                keyPassword   = keystoreProps["keyPassword"] as String
+            }
         }
     }
 
@@ -36,7 +40,7 @@ android {
         release {
             isMinifyEnabled   = true
             isShrinkResources = true
-            signingConfig     = signingConfigs.getByName("release")
+            signingConfig     = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -50,6 +54,8 @@ android {
         compose     = true
         buildConfig = true
     }
+    // The Compose lint checks of this BOM crash on Kotlin 2.2 test sources
+    lint { ignoreTestSources = true }
 }
 
 dependencies {
@@ -65,4 +71,8 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     debugImplementation(libs.androidx.ui.tooling)
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

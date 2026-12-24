@@ -40,21 +40,11 @@ fun MainScreen(viewModel: MainViewModel) {
     // Launcher pour la demande de permission d'écriture (Android 11+)
     val writePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK)
-            viewModel.onWritePermissionGranted()
-        else
-            viewModel.onWritePermissionDenied()
-    }
+    ) { result -> viewModel.onAccessResult(granted = result.resultCode == Activity.RESULT_OK) }
 
     // Déclencher le launcher quand le ViewModel le demande
     LaunchedEffect(state) {
-        if (state is UiState.WaitingForPermission) {
-            val sender = (state as UiState.WaitingForPermission).sender
-            writePermissionLauncher.launch(
-                IntentSenderRequest.Builder(sender).build()
-            )
-        }
+        viewModel.takeAccessRequest()?.let { writePermissionLauncher.launch(IntentSenderRequest.Builder(it).build()) }
     }
 
     Scaffold { padding ->
@@ -82,10 +72,11 @@ fun MainScreen(viewModel: MainViewModel) {
                     ) { s ->
                         when (s) {
                             UiState.Idle      -> IdleCard(onScan = { viewModel.scan() })
-                            UiState.Scanning  -> ScanningCard()
+                            UiState.Scanning  -> ScanningCard(stringResource(R.string.scanning))
                             is UiState.Ready  -> ReadyCard(s, onCompress = { viewModel.requestCompression() })
-                            is UiState.WaitingForPermission -> ScanningCard() // attend le dialog système
-                            is UiState.Compressing -> CompressingCard(s)
+                            is UiState.WaitingForPermission -> // attend le dialog système
+                                ScanningCard(stringResource(if (s.repairing) R.string.repairing else R.string.waiting_permission))
+                            is UiState.Compressing -> CompressingCard(s, onStop = { viewModel.stop() })
                             is UiState.Done   -> DoneCard(s, onReset = { viewModel.reset() })
                         }
                     }
@@ -128,11 +119,11 @@ private fun IdleCard(onScan: () -> Unit) {
 }
 
 @Composable
-private fun ScanningCard() {
+private fun ScanningCard(label: String) {
     CenteredCard {
         CircularProgressIndicator(Modifier.size(56.dp))
         Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.scanning), style = MaterialTheme.typography.bodyLarge)
+        Text(label, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -180,7 +171,7 @@ private fun ReadyCard(state: UiState.Ready, onCompress: () -> Unit) {
 }
 
 @Composable
-private fun CompressingCard(state: UiState.Compressing) {
+private fun CompressingCard(state: UiState.Compressing, onStop: () -> Unit) {
     val progress = if (state.total > 0) state.done.toFloat() / state.total else 0f
     CenteredCard {
         Text("⚙️", fontSize = 56.sp)
@@ -206,24 +197,32 @@ private fun CompressingCard(state: UiState.Compressing) {
                 fontWeight = FontWeight.SemiBold
             )
         }
+        Spacer(Modifier.height(24.dp))
+        OutlinedButton(onClick = onStop, enabled = !state.stopping) {
+            Text(stringResource(if (state.stopping) R.string.stopping else R.string.stop))
+        }
     }
 }
 
 @Composable
 private fun DoneCard(state: UiState.Done, onReset: () -> Unit) {
+    val notProcessed = state.scannedTotal - state.total
+    val allGood = state.errors == 0 && notProcessed == 0
     CenteredCard {
-        Text("✅", fontSize = 56.sp)
+        Text(if (allGood) "✅" else "⚠️", fontSize = 56.sp)
         Spacer(Modifier.height(16.dp))
         Text(
-            if (state.savedBytes > 0) stringResource(R.string.bytes_freed, formatBytes(state.savedBytes))
-            else stringResource(R.string.nothing_compressed),
+            when {
+                state.savedBytes > 0 -> stringResource(R.string.bytes_freed, formatBytes(state.savedBytes))
+                allGood              -> stringResource(R.string.nothing_to_compress)
+                else                 -> stringResource(R.string.nothing_compressed)
+            },
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.primary
         )
-        Spacer(Modifier.height(8.dp))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(24.dp))
         DiskSpaceBar(
             freeBytes       = state.freeSpaceAfter,
             totalBytes      = state.totalDiskSpace,
@@ -233,7 +232,7 @@ private fun DoneCard(state: UiState.Done, onReset: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(
             pluralStringResource(R.plurals.photos_processed, state.total, state.total) +
-                if (state.skipped > 0) " · " + pluralStringResource(R.plurals.already_optimized, state.skipped, state.skipped) else "",
+                if (state.skipped > 0) " · " + pluralStringResource(R.plurals.left_as_is, state.skipped, state.skipped) else "",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
@@ -245,8 +244,7 @@ private fun DoneCard(state: UiState.Done, onReset: () -> Unit) {
                 textAlign = TextAlign.Center
             )
         }
-        if (state.total < state.scannedTotal) {
-            val notProcessed = state.scannedTotal - state.total
+        if (notProcessed > 0) {
             Spacer(Modifier.height(4.dp))
             Text(
                 pluralStringResource(R.plurals.interrupted_count, notProcessed, notProcessed),
@@ -270,7 +268,7 @@ private fun CenteredCard(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(32.dp),
+            modifier = Modifier.fillMaxWidth().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
             content = content

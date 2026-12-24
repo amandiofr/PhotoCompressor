@@ -10,10 +10,11 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <!-- Sans elle, Android 10+ masque la position GPS à la lecture et elle serait perdue -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
-    <!-- Écriture directe Android < 10 -->
+    <!-- Écriture directe Android 8 à 10 (sur Android 10, avec requestLegacyExternalStorage) -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+        android:maxSdkVersion="29"
+        tools:ignore="ScopedStorage" />
     <!-- Service en avant-plan pour la compression longue durée -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -24,6 +25,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.PhotoCompressor">
